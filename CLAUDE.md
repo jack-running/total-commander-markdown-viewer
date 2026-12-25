@@ -15,9 +15,9 @@ The script targets Windows PowerShell 5.1+ and a real Total Commander install.
 Keep it ASCII-only: PS 5.1 reads BOM-less UTF-8 as ANSI.
 
 ```powershell
-.\Install-MarkdownViewerTC.ps1                         # MDView (default)
+.\Install-MarkdownViewerTC.ps1                         # EdgeViewer (default)
 .\Install-MarkdownViewerTC.ps1 -Renderer GitHubStyle
-.\Install-MarkdownViewerTC.ps1 -Renderer EdgeViewer
+.\Install-MarkdownViewerTC.ps1 -Renderer MDView
 .\Install-MarkdownViewerTC.ps1 -TcPath 'D:\Portable\TotalCmd' -LeaveRunning
 ```
 
@@ -112,5 +112,6 @@ process, so a plugin must (a) `MoveFocus` into the WebView2 on `WM_SETFOCUS` for
 PgUp/PgDn to work without a click, and (b) relay Esc to Lister itself (page JS →
 WebMessage → `WM_CLOSE`, or `AcceleratorKeyPressed` → `WM_KEYDOWN` to the
 parent). GitHubStyle does (a) but not (b) (its `WH_KEYBOARD` hook never sees the
-keys; upstream PR #7 unmerged); MDView does (b) but not (a); EdgeViewer does
-both. MDView stays the default until EdgeViewer is confirmed on a real install.
+keys; upstream PR #7 closed unmerged); MDView does (b) but not (a); EdgeViewer
+does both, which is why it is the default (install and rendering confirmed on a
+real Total Commander).

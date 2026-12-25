@@ -4,8 +4,8 @@
 > Run `Install-MarkdownViewerTC.ps1` from this repo — details below.
 
 Markdown preview inside Total Commander with a **renderer choice**:
-lightweight with working `Esc`, rich GitHub-style rendering, or both via
-Edge Viewer.
+Edge Viewer by default (rich GitHub-style rendering with working `Esc` and
+`PgUp`/`PgDn`), or two alternatives.
 
 - **Script:** `Install-MarkdownViewerTC.ps1` (same folder as this doc)
 - **Target layout:** Total Commander installed at `C:\Utils\TotalCmd`
@@ -15,11 +15,11 @@ Edge Viewer.
 
 ## Renderers
 
-| | `MDView` (default) | `GitHubStyle` | `EdgeViewer` |
+| | `MDView` | `GitHubStyle` | `EdgeViewer` (default) |
 |---|---|---|---|
 | Plugin | [`rweijnen/MDView`](https://github.com/rweijnen/MDView) v0.2.4 | [Serg2000Mr `wlx-markdown-viewer-github-style`](https://github.com/Serg2000Mr/wlx-markdown-viewer-github-style) v1.3.1 | [rg-software `wlx-edge-viewer`](https://github.com/rg-software/wlx-edge-viewer) v1.2.11 |
 | Engine | pulldown-cmark + WebView2 | Markdig (GFM) + WebView2, Native AOT (no .NET install) | marked.js + WebView2 |
-| `Esc` closes Lister | **yes** (page → WebMessage → `WM_CLOSE`) | **no** — WebView2 runs out-of-process, the plugin's `WH_KEYBOARD` hook never sees Esc (upstream PR #7 unmerged) | **yes** (WebView2 accelerator keys are posted to Lister) |
+| `Esc` closes Lister | **yes** (page → WebMessage → `WM_CLOSE`) | **no** — WebView2 runs out-of-process, the plugin's `WH_KEYBOARD` hook never sees Esc (upstream PR #7 closed unmerged) | **yes** (WebView2 accelerator keys are posted to Lister) |
 | `PgUp`/`PgDn` right after `F3` | probably not until you click into the page (focus stays outside the WebView2) | yes (focus moved into the page) | yes (focus moved into the page) |
 | Extras | dark mode follows TC's dark mode, clickable `.md` links, standalone `mdview.exe` | Mermaid diagrams, LaTeX math, emoji shortcodes, code copy button, 6 CSS themes | GitHub CSS light/dark, highlight.js, MathJax, Mermaid, alerts — all bundled, offline by default |
 | Extensions claimed | `MD MARKDOWN` | `MD MARKDOWN MDOWN MDTEXT MDTXT MDWN MK MKD MKDN MKDOWN MDC` | `MD MARKDOWN` |
@@ -45,9 +45,9 @@ registered EdgeViewer yourself for other file types, that entry is kept.
 ```powershell
 # 1. Close Total Commander (important — it rewrites wincmd.ini on exit).
 # 2. From this folder, run:
-.\Install-MarkdownViewerTC.ps1                        # MDView, Esc works
+.\Install-MarkdownViewerTC.ps1                        # EdgeViewer: rich rendering, Esc + PgUp/PgDn work
+.\Install-MarkdownViewerTC.ps1 -Renderer MDView       # lighter, plain GFM, Esc works
 .\Install-MarkdownViewerTC.ps1 -Renderer GitHubStyle  # rich rendering, Esc broken
-.\Install-MarkdownViewerTC.ps1 -Renderer EdgeViewer   # rich rendering, Esc + PgUp/PgDn work
 ```
 
 Custom TC location, or TC already closed manually:
@@ -59,7 +59,7 @@ Custom TC location, or TC already closed manually:
 
 | Parameter      | Default              | Meaning                                                      |
 |----------------|----------------------|--------------------------------------------------------------|
-| `-Renderer`    | `MDView`             | `MDView` (working Esc), `GitHubStyle` (Mermaid/math/emoji) or `EdgeViewer` (both) |
+| `-Renderer`    | `EdgeViewer`         | `EdgeViewer` (rich rendering, working Esc), `MDView` (plain GFM, working Esc) or `GitHubStyle` (rich rendering, Esc broken) |
 | `-TcPath`      | `C:\Utils\TotalCmd`  | TC folder (must contain `TOTALCMD.EXE`/`TOTALCMD64.EXE`)     |
 | `-IniPath`     | auto-detected        | `wincmd.ini` to edit, used as given; needed only when TC is started with `/i=<file>` |
 | `-Version`     | per renderer         | Release tag (`v0.2.4` / `v1.3.1` / `v1.2.11`); custom tags skip the hash check with a warning |
@@ -187,7 +187,7 @@ GitHubStyle's `MarkdownView.ini`: `[Renderer] CustomCSS=css\github.css`,
 | Blank preview | WebView2 Runtime missing → install from the link above, restart TC. |
 | Registration “vanishes” | TC was running during install and rewrote `wincmd.ini` on exit → re-run without `-LeaveRunning`. If TC is started with `/i=<file>`, pass that file with `-IniPath`. |
 | Plugin not picked for `.md` | Another plugin was moved back in front (e.g. via Configuration → Plugins) → re-run the script, or press `4` in Lister to cycle. |
-| Esc doesn't close (GitHubStyle) | Expected — upstream limitation, not a config error. Switch with `.\Install-MarkdownViewerTC.ps1 -Renderer EdgeViewer` (or `MDView`). |
+| Esc doesn't close (GitHubStyle) | Expected — upstream limitation, not a config error. Switch back to the default with `.\Install-MarkdownViewerTC.ps1` (EdgeViewer), or use `-Renderer MDView`. |
 | EdgeViewer: remote images missing | Its `[WebView] OfflineMode=1` default blocks all network requests; set `OfflineMode=0` in `plugins\wlx\EdgeViewer\edgeviewer.ini`. |
 | Roll back | Restore `wincmd.ini.pre-md-plugin.bak` (TC closed), optionally delete `plugins\wlx\mdview\`, `plugins\wlx\MarkdownViewGitHubStyle\` and/or `plugins\wlx\EdgeViewer\`. |
 
@@ -213,10 +213,11 @@ EdgeViewer (rg-software, author of the original HTMLView-based Markdown viewer
 GitHubStyle descends from) was added after a survey of the current lister
 plugins in November 2026: it moves keyboard focus into the WebView2 on
 `WM_SETFOCUS` and relays accelerator keys (Esc included) to Lister, so it gets
-GitHubStyle-level rendering without the Esc problem.
+GitHubStyle-level rendering without the Esc problem. After an install on a real
+Total Commander it became the default in December 2026.
 
-Upstream status: PR #7 in `Serg2000Mr/wlx-markdown-viewer-github-style`
-("Fix hotkey handling within WebView frame", opened April 2026) forwards Esc and
-other TC hotkeys from WebView2 to the plugin window. It is still unmerged and
-still applies cleanly to upstream `master`. Once a release contains it, bump
-GitHubStyle's version and hashes in the script and make it the default.
+Upstream status (December 2026): PR #7 in
+`Serg2000Mr/wlx-markdown-viewer-github-style` ("Fix hotkey handling within
+WebView frame", opened April 2026), which forwarded Esc and other TC hotkeys
+from WebView2 to the plugin window, was closed without being merged, so no
+GitHubStyle release with working Esc is in sight.

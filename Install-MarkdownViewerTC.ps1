@@ -17,9 +17,9 @@
                    rendering (Mermaid, LaTeX math, emoji, code copy button,
                    6 CSS themes) but swallows the Esc key: WebView2 runs in a
                    separate Chromium process the plugin's WH_KEYBOARD hook
-                   never sees (upstream PR #7 unmerged in v1.3.1).
-    EdgeViewer   - rg-software wlx-edge-viewer. General-purpose WebView2 viewer,
-                   registered here for .md/.markdown only. GitHub CSS (light/dark),
+                   never sees (upstream PR #7 was closed without a merge).
+    EdgeViewer   - (default) rg-software wlx-edge-viewer. General-purpose
+                   WebView2 viewer, registered here for .md/.markdown only. GitHub CSS (light/dark),
                    highlight.js, MathJax, Mermaid, alerts, all bundled (offline).
                    Moves keyboard focus into the page and relays keys to TC, so
                    Esc closes Lister and PgUp/PgDn scroll without a click first.
@@ -54,12 +54,12 @@
   still followed).
 
 .PARAMETER Renderer
-  'MDView' (default, Esc works), 'GitHubStyle' (richer rendering, Esc broken)
-  or 'EdgeViewer' (rich rendering, Esc and PgUp/PgDn work).
+  'EdgeViewer' (default: rich rendering, Esc and PgUp/PgDn work), 'MDView'
+  (lighter, plain GFM, Esc works) or 'GitHubStyle' (rich rendering, Esc broken).
 
 .PARAMETER Version
-  Release tag of the chosen renderer. Defaults: MDView 'v0.2.4',
-  GitHubStyle 'v1.3.1', EdgeViewer 'v1.2.11'.
+  Release tag of the chosen renderer. Defaults: EdgeViewer 'v1.2.11',
+  MDView 'v0.2.4', GitHubStyle 'v1.3.1'.
 
 .PARAMETER LeaveRunning
   Do not close/restart Total Commander. Close it yourself first: the script
@@ -67,15 +67,16 @@
 
 .EXAMPLE
   .\Install-MarkdownViewerTC.ps1
-  # MDView into TC in C:\Utils\TotalCmd (Esc closes the viewer)
+  # EdgeViewer into TC in C:\Utils\TotalCmd: rich rendering
+  # (Mermaid/math/highlighting) with working Esc and PgUp/PgDn
 
 .EXAMPLE
   .\Install-MarkdownViewerTC.ps1 -Renderer GitHubStyle
   # rich GitHub rendering instead (Mermaid/math/emoji), Esc won't close Lister
 
 .EXAMPLE
-  .\Install-MarkdownViewerTC.ps1 -Renderer EdgeViewer
-  # rich rendering (Mermaid/math/highlighting) with working Esc and PgUp/PgDn
+  .\Install-MarkdownViewerTC.ps1 -Renderer MDView
+  # lighter viewer, plain GFM (no Mermaid/math); Esc closes the viewer
 
 .EXAMPLE
   .\Install-MarkdownViewerTC.ps1 -TcPath 'D:\Portable\TotalCmd' -LeaveRunning
@@ -85,8 +86,8 @@
 param(
   [string]$TcPath = 'C:\Utils\TotalCmd',
   [string]$IniPath,
-  [ValidateSet('MDView','GitHubStyle','EdgeViewer')]
-  [string]$Renderer = 'MDView',
+  [ValidateSet('EdgeViewer','MDView','GitHubStyle')]
+  [string]$Renderer = 'EdgeViewer',
   [string]$Version,
   [switch]$LeaveRunning
 )
@@ -245,7 +246,7 @@ if ($Wv2Ver) { Write-Host "  [OK] WebView2 Runtime found ($Wv2Ver)" -ForegroundC
 else { Write-Warning 'WebView2 Runtime not found in registry. Plugin will show a blank page until you install it: https://developer.microsoft.com/en-us/microsoft-edge/webview2/' }
 
 if ($Renderer -eq 'GitHubStyle') {
-  Write-Warning 'GitHubStyle swallows the Esc key (upstream PR #7 unmerged): click Lister X or Alt+F4 to close. Use -Renderer MDView for working Esc.'
+  Write-Warning 'GitHubStyle swallows the Esc key (upstream PR #7 was closed unmerged): click Lister X or Alt+F4 to close. Use -Renderer EdgeViewer (the default) for working Esc.'
 }
 
 # ---------- 2. close TC (it rewrites wincmd.ini on exit) ----------
