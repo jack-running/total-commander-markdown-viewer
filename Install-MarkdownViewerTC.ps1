@@ -17,16 +17,22 @@
                    rendering (Mermaid, LaTeX math, emoji, code copy button,
                    6 CSS themes) but swallows the Esc key: WebView2 runs in a
                    separate Chromium process the plugin's WH_KEYBOARD hook
-                   never sees (upstream PR #7 unmerged in v1.3.1).
-    EdgeViewer   - rg-software wlx-edge-viewer. General-purpose WebView2 viewer,
-                   registered here for .md/.markdown only. GitHub CSS (light/dark),
-                   highlight.js, MathJax, Mermaid, alerts, all bundled (offline).
+                   never sees (upstream PR #7 was closed without a merge).
+    EdgeViewer   - (default) rg-software wlx-edge-viewer. General-purpose
+                   WebView2 viewer, registered here for .md/.markdown only.
+                   GitHub CSS (light/dark), highlight.js, MathJax, Mermaid,
+                   alerts, all bundled (offline).
                    Moves keyboard focus into the page and relays keys to TC, so
                    Esc closes Lister and PgUp/PgDn scroll without a click first.
+    BlitzMD      - mpegeev/blitzmd. Native Direct2D/DirectWrite renderer, no
+                   WebView2: TC handles Esc itself and PgUp/PgDn go straight to
+                   the plugin window. GitHub look (light/dark), Mermaid, math,
+                   highlighting, emoji. New (first release October 2026);
+                   v1.0.0 ignores the scroll keys in Quick View (Ctrl+Q).
 
   What it does:
     1. Checks the Total Commander dir, finds the wincmd.ini TC really uses,
-       checks the WebView2 Runtime (warns only).
+       checks the WebView2 Runtime (warns only; BlitzMD does not need it).
     2. Closes running TOTALCMD.EXE / TOTALCMD64.EXE normally, so TC saves its
        settings first (forced only if it does not exit; skipped with -LeaveRunning).
     3. Downloads the release zip(s) from GitHub and verifies SHA-256
@@ -54,12 +60,13 @@
   still followed).
 
 .PARAMETER Renderer
-  'MDView' (default, Esc works), 'GitHubStyle' (richer rendering, Esc broken)
-  or 'EdgeViewer' (rich rendering, Esc and PgUp/PgDn work).
+  'EdgeViewer' (default: rich rendering, Esc and PgUp/PgDn work), 'MDView'
+  (lighter, plain GFM, Esc works), 'GitHubStyle' (rich rendering, Esc broken)
+  or 'BlitzMD' (rich rendering without WebView2; new, on trial).
 
 .PARAMETER Version
-  Release tag of the chosen renderer. Defaults: MDView 'v0.2.4',
-  GitHubStyle 'v1.3.1', EdgeViewer 'v1.2.11'.
+  Release tag of the chosen renderer. Defaults: EdgeViewer 'v1.2.11',
+  MDView 'v0.2.4', GitHubStyle 'v1.3.1', BlitzMD 'v1.0.0'.
 
 .PARAMETER LeaveRunning
   Do not close/restart Total Commander. Close it yourself first: the script
@@ -67,15 +74,20 @@
 
 .EXAMPLE
   .\Install-MarkdownViewerTC.ps1
-  # MDView into TC in C:\Utils\TotalCmd (Esc closes the viewer)
+  # EdgeViewer into TC in C:\Utils\TotalCmd: rich rendering
+  # (Mermaid/math/highlighting) with working Esc and PgUp/PgDn
 
 .EXAMPLE
   .\Install-MarkdownViewerTC.ps1 -Renderer GitHubStyle
   # rich GitHub rendering instead (Mermaid/math/emoji), Esc won't close Lister
 
 .EXAMPLE
-  .\Install-MarkdownViewerTC.ps1 -Renderer EdgeViewer
-  # rich rendering (Mermaid/math/highlighting) with working Esc and PgUp/PgDn
+  .\Install-MarkdownViewerTC.ps1 -Renderer MDView
+  # lighter viewer, plain GFM (no Mermaid/math); Esc closes the viewer
+
+.EXAMPLE
+  .\Install-MarkdownViewerTC.ps1 -Renderer BlitzMD
+  # native renderer without WebView2, rich rendering
 
 .EXAMPLE
   .\Install-MarkdownViewerTC.ps1 -TcPath 'D:\Portable\TotalCmd' -LeaveRunning
@@ -85,8 +97,8 @@
 param(
   [string]$TcPath = 'C:\Utils\TotalCmd',
   [string]$IniPath,
-  [ValidateSet('MDView','GitHubStyle','EdgeViewer')]
-  [string]$Renderer = 'MDView',
+  [ValidateSet('EdgeViewer','MDView','GitHubStyle','BlitzMD')]
+  [string]$Renderer = 'EdgeViewer',
   [string]$Version,
   [switch]$LeaveRunning
 )
@@ -98,12 +110,13 @@ $ProgressPreference = 'SilentlyContinue'   # PS 5.1's progress bar slows Invoke-
 
 # Per-renderer catalog. Detect filters mirror each plugin's own claim:
 # MDView's ListGetDetectString (src/lib.rs); GitHubStyle's MarkdownExtensions ini key;
-# EdgeViewer's [Extensions] Markdown= key.
+# EdgeViewer's [Extensions] Markdown= key; BlitzMD's ListGetDetectString (src/plugin.cpp).
 # Match finds a renderer's registration in [ListerPlugins*] (regex on the dll
 # path; [\\/] also matches Linux test paths). Exclusive renderers are
 # Markdown-only plugins, so any registration of them is ours to replace.
 # EdgeViewer is a general viewer the user may have registered for other types
 # too: only an entry carrying its markdown Detect string is treated as ours.
+# WebView2 = the plugin renders with the WebView2 Runtime, so check for it.
 $Plugins = @{
   MDView = @{
     DirName = 'mdview'
@@ -114,7 +127,7 @@ $Plugins = @{
     )
     Dll32 = 'mdview.wlx'; Dll64 = 'mdview.wlx64'
     Detect = 'EXT="MD" | EXT="MARKDOWN"'
-    Match = '[\\/]mdview\.wlx(64)?$'; Exclusive = $true
+    Match = '[\\/]mdview\.wlx(64)?$'; Exclusive = $true; WebView2 = $true
     Exports = @('ListLoad','ListGetDetectString')
   }
   GitHubStyle = @{
@@ -127,7 +140,7 @@ $Plugins = @{
     )
     Dll32 = 'MarkdownView.wlx'; Dll64 = 'MarkdownView.wlx64'
     Detect = 'EXT="MD" | EXT="MARKDOWN" | EXT="MDOWN" | EXT="MDTEXT" | EXT="MDTXT" | EXT="MDWN" | EXT="MK" | EXT="MKD" | EXT="MKDN" | EXT="MKDOWN" | EXT="MDC"'
-    Match = '[\\/]MarkdownViewGitHubStyle[\\/]'; Exclusive = $true
+    Match = '[\\/]MarkdownViewGitHubStyle[\\/]'; Exclusive = $true; WebView2 = $true
     Exports = @('ListLoad')
   }
   EdgeViewer = @{
@@ -139,7 +152,19 @@ $Plugins = @{
     )
     Dll32 = 'EdgeViewer.wlx'; Dll64 = 'EdgeViewer.wlx64'
     Detect = 'EXT="MD" | EXT="MARKDOWN"'
-    Match = '[\\/]EdgeViewer\.wlx(64)?$'; Exclusive = $false
+    Match = '[\\/]EdgeViewer\.wlx(64)?$'; Exclusive = $false; WebView2 = $true
+    Exports = @('ListLoad','ListLoadNext','ListGetDetectString')
+  }
+  BlitzMD = @{
+    DirName = 'blitzmd'
+    Repo    = 'mpegeev/blitzmd'
+    DefaultVersion = 'v1.0.0'
+    Zips = @(
+      @{ File = 'blitzmd.zip'; Sha256 = '9808DF1AB29D3F4AD613B1E924340F410A0A5BDEE2A8827CE786B0C692D13068' }
+    )
+    Dll32 = 'blitzmd.wlx'; Dll64 = 'blitzmd.wlx64'
+    Detect = 'EXT="MD" | EXT="MARKDOWN" | EXT="MDOWN" | EXT="MKD" | EXT="MKDN" | EXT="MDWN" | EXT="MDTXT" | EXT="MDTEXT" | EXT="RMD"'
+    Match = '[\\/]blitzmd\.wlx(64)?$'; Exclusive = $true; WebView2 = $false
     Exports = @('ListLoad','ListLoadNext','ListGetDetectString')
   }
 }
@@ -241,11 +266,12 @@ foreach ($k in "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$Wv2Guid
   try { $v = (Get-ItemProperty $k -Name pv -ErrorAction Stop).pv } catch { $v = $null }
   if ($v -and $v -ne '0.0.0.0') { $Wv2Ver = $v; break }
 }
-if ($Wv2Ver) { Write-Host "  [OK] WebView2 Runtime found ($Wv2Ver)" -ForegroundColor Green }
+if (-not $P.WebView2) { Write-Host "  [OK] $Renderer does not need the WebView2 Runtime" -ForegroundColor Green }
+elseif ($Wv2Ver) { Write-Host "  [OK] WebView2 Runtime found ($Wv2Ver)" -ForegroundColor Green }
 else { Write-Warning 'WebView2 Runtime not found in registry. Plugin will show a blank page until you install it: https://developer.microsoft.com/en-us/microsoft-edge/webview2/' }
 
 if ($Renderer -eq 'GitHubStyle') {
-  Write-Warning 'GitHubStyle swallows the Esc key (upstream PR #7 unmerged): click Lister X or Alt+F4 to close. Use -Renderer MDView for working Esc.'
+  Write-Warning 'GitHubStyle swallows the Esc key (upstream PR #7 was closed unmerged): click Lister X or Alt+F4 to close. Use -Renderer EdgeViewer (the default) for working Esc.'
 }
 
 # ---------- 2. close TC (it rewrites wincmd.ini on exit) ----------
@@ -288,7 +314,12 @@ $ZipPaths = @()
 foreach ($z in $P.Zips) {
   # Zip file names embed the default version; rebuild them when -Version overrides it.
   $file = $z.File -replace [regex]::Escape($P.DefaultVersion.TrimStart('v')), $Version.TrimStart('v')
-  $zipPath = Join-Path $DlDir $file
+  # Names without a version (GitHubStyle, BlitzMD) stay the same for every
+  # release: cache a custom version under its own name, or a cached zip of
+  # another version would be installed instead.
+  $cacheName = $file
+  if ($Version -ne $P.DefaultVersion -and $file -eq $z.File) { $cacheName = "$Version-$file" }
+  $zipPath = Join-Path $DlDir $cacheName
   if (-not (Test-Path $zipPath)) { Save-Download "$BaseUrl/$file" $zipPath }
   $hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash
   if ($Version -eq $P.DefaultVersion) {
@@ -300,7 +331,7 @@ foreach ($z in $P.Zips) {
     }
     Assert-True ($hash -eq $z.Sha256) "$file SHA-256 matches"
   } else {
-    Write-Warning "custom -Version, recorded hash does not apply; downloaded $file SHA-256 = $hash"
+    Write-Warning "custom -Version, recorded hash does not apply; $cacheName SHA-256 = $hash"
   }
   $ZipPaths += $zipPath
 }
@@ -328,6 +359,15 @@ if ($Renderer -eq 'MDView') {
   Get-ChildItem $Stage | Where-Object { $_.Name -ne 'pluginst.inf' } | Copy-Item -Destination $Dest -Recurse -Force
   foreach ($f in 'EdgeViewer.wlx64','EdgeViewer.wlx','edgeviewer.ini.sample',
                 'assets\markdown','assets\highlight_js','assets\mathjax','assets\mermaid') {
+    Assert-True (Test-Path (Join-Path $Dest $f)) "installed: $f"
+  }
+} elseif ($Renderer -eq 'BlitzMD') {
+  $Stage = Join-Path $DlDir 'stage-blitzmd'
+  Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
+  Expand-Archive -Path $ZipPaths[0] -DestinationPath $Stage -Force
+  # Each DLL is self-contained; settings live in blitzmd.ini next to wincmd.ini.
+  Copy-Item "$Stage\blitzmd.wlx","$Stage\blitzmd.wlx64","$Stage\LICENSE" $Dest -Force
+  foreach ($f in 'blitzmd.wlx64','blitzmd.wlx') {
     Assert-True (Test-Path (Join-Path $Dest $f)) "installed: $f"
   }
 } else {
